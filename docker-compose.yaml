@@ -13,3 +13,24 @@ services:
       - ./frontend/public:/app/public
     environment:
       - NODE_ENV=development
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - 3000:3000
+    environment:
+      - API_TOKEN=${API_TOKEN:-dev-token-change-me}
+      - PORT=3000
+      - HOST=0.0.0.0
+      - DATA_DIR=/app/data
+      - CORS_ORIGIN=http://localhost:5173
+      - MAX_UPLOAD_BYTES=${MAX_UPLOAD_BYTES:-262144000}
+      - MIN_DURATION_SECONDS=${MIN_DURATION_SECONDS:-0.5}
+      - MAX_DURATION_SECONDS=${MAX_DURATION_SECONDS:-120}
+    volumes:
+      - salsa-video-data:/app/data
+
+volumes:
+  salsa-video-data:
