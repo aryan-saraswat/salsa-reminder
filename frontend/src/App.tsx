@@ -5,29 +5,29 @@ import {
   Flame,
   Upload,
   Video,
-} from 'lucide-react'
+} from 'lucide-react';
 
 type NextClass = {
-  style: string
-  studio: string
-  time: string
-}
+  style: string;
+  studio: string;
+  time: string;
+};
 
 type Step = {
-  title: string
-  description: string
-}
+  title: string;
+  description: string;
+};
 
 type NextClassInfo = {
-  dateLabel: string
-  daysLabel: string
-}
+  dateLabel: string;
+  daysLabel: string;
+};
 
 const nextClass: NextClass = {
   style: 'Salsa Level 2',
   studio: 'Studio Mambo',
   time: '7:30 PM',
-}
+};
 
 const steps: Step[] = [
   {
@@ -42,20 +42,20 @@ const steps: Step[] = [
     title: 'Practise before class',
     description: 'Drill it once more so it sticks on the dance floor.',
   },
-]
+];
 
 function getNextClassInfo(): NextClassInfo {
-  const now = new Date()
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const daysUntilMonday = (8 - now.getDay()) % 7 || 7
-  const nextMonday = new Date(todayStart)
-  nextMonday.setDate(todayStart.getDate() + daysUntilMonday)
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysUntilMonday = (8 - now.getDay()) % 7 || 7;
+  const nextMonday = new Date(todayStart);
+  nextMonday.setDate(todayStart.getDate() + daysUntilMonday);
 
   const dateLabel = new Intl.DateTimeFormat('en', {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
-  }).format(nextMonday)
+  }).format(nextMonday);
 
   return {
     dateLabel,
@@ -65,11 +65,11 @@ function getNextClassInfo(): NextClassInfo {
         : daysUntilMonday === 7
           ? 'in 1 week'
           : `in ${daysUntilMonday} days`,
-  }
+  };
 }
 
 function App() {
-  const classInfo = getNextClassInfo()
+  const classInfo = getNextClassInfo();
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 pb-[calc(env(safe-area-inset-bottom)+32px)] pt-8 sm:pt-12">
@@ -142,7 +142,9 @@ function App() {
           <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
             <Video className="size-7" aria-hidden="true" />
           </span>
-          <h3 className="mt-4 text-lg font-bold tracking-tight">No moves yet</h3>
+          <h3 className="mt-4 text-lg font-bold tracking-tight">
+            No moves yet
+          </h3>
           <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted">
             Upload a video of a salsa move to start your practice list.
           </p>
@@ -188,7 +190,7 @@ function App() {
         Reminders will appear here before next week&apos;s class.
       </p>
     </main>
-  )
+  );
 }
 
 export default App;
