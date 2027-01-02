@@ -13,6 +13,8 @@ services:
       - ./frontend/public:/app/public
     environment:
       - NODE_ENV=development
+      - API_TOKEN=${API_TOKEN:-dev-token-change-me}
+      - BACKEND_ORIGIN=http://backend:3000
 
   backend:
     build:

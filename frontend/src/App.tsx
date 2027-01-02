@@ -3,9 +3,19 @@ import {
     CalendarDays,
     Clock,
     Flame,
+    LoaderCircle,
     Upload,
     Video,
 } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+
+import {
+    getUploadErrorMessage,
+    listVideos,
+    UploadError,
+    uploadVideo,
+    type Video as VideoItem,
+} from './api';
 
 type NextClass = {
     style: string;
@@ -22,6 +32,8 @@ type NextClassInfo = {
     dateLabel: string;
     daysLabel: string;
 };
+
+type UploadStatus = 'idle' | 'uploading' | 'error';
 
 const nextClass: NextClass = {
     style: 'Salsa Level 2',
@@ -73,10 +85,93 @@ function getNextClassInfo(): NextClassInfo {
 }
 
 function App() {
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [videos, setVideos] = useState<VideoItem[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [uploadStatus, setUploadStatus] = useState<UploadStatus>('idle');
+    const [uploadProgress, setUploadProgress] = useState(0);
+    const [uploadError, setUploadError] = useState<string | null>(null);
     const classInfo = getNextClassInfo();
+
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadVideos() {
+            setIsLoading(true);
+            setLoadError(null);
+
+            try {
+                const result = await listVideos();
+                if (!cancelled) {
+                    setVideos(result.items);
+                }
+            } catch {
+                if (!cancelled) {
+                    setLoadError('We could not load your practice list.');
+                }
+            } finally {
+                if (!cancelled) {
+                    setIsLoading(false);
+                }
+            }
+        }
+
+        void loadVideos();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    function handleUploadClick() {
+        fileInputRef.current?.click();
+    }
+
+    async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+
+        if (!file) {
+            return;
+        }
+
+        setUploadStatus('uploading');
+        setUploadProgress(0);
+        setUploadError(null);
+        setLoadError(null);
+
+        try {
+            await uploadVideo(file, setUploadProgress);
+            setUploadStatus('idle');
+
+            try {
+                const result = await listVideos();
+                setVideos(result.items);
+                setLoadError(null);
+            } catch {
+                setLoadError(
+                    'Video uploaded, but we could not refresh the list.',
+                );
+            }
+        } catch (error) {
+            const code = error instanceof UploadError ? error.code : 'unknown';
+            setUploadError(getUploadErrorMessage(code));
+            setUploadStatus('error');
+        } finally {
+            input.value = '';
+        }
+    }
 
     return (
         <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 pb-[calc(env(safe-area-inset-bottom)+32px)] pt-8 sm:pt-12">
+            <input
+                ref={fileInputRef}
+                type="file"
+                accept="video/*"
+                className="hidden"
+                onChange={handleFileChange}
+            />
             <header>
                 <div className="flex items-center gap-2.5">
                     <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-white shadow-card">
@@ -140,29 +235,100 @@ function App() {
                         Your practice list
                     </h2>
                     <span className="rounded-full bg-ink/5 px-2.5 py-1 text-xs font-semibold text-muted">
-                        0 moves
+                        {videos.length} {videos.length === 1 ? 'move' : 'moves'}
                     </span>
                 </div>
 
-                <div className="mt-4 flex flex-col items-center rounded-3xl border border-dashed border-line bg-surface px-6 py-10 text-center shadow-card">
-                    <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-                        <Video className="size-7" aria-hidden="true" />
-                    </span>
-                    <h3 className="mt-4 text-lg font-bold tracking-tight">
-                        No moves yet
-                    </h3>
-                    <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted">
-                        Upload a video of a salsa move to start your practice
-                        list.
-                    </p>
-                    <button
-                        type="button"
-                        className="mt-6 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 py-4 text-base font-bold text-white shadow-card transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.99]"
+                {videos.length > 0 && (
+                    <ul className="mt-4 flex flex-col gap-3">
+                        {videos.map((video) => (
+                            <li
+                                key={video.id}
+                                className="overflow-hidden rounded-3xl border border-line bg-surface shadow-card"
+                            >
+                                <video
+                                    controls
+                                    preload="metadata"
+                                    src={video.streamUrl}
+                                    className="aspect-video w-full bg-ink/5"
+                                />
+                                <div className="p-4">
+                                    <p className="font-semibold">
+                                        {video.originalName}
+                                    </p>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                {isLoading && videos.length === 0 && (
+                    <div className="mt-4 rounded-3xl border border-line bg-surface px-6 py-10 text-center shadow-card">
+                        <p className="text-sm text-muted">
+                            Loading your moves...
+                        </p>
+                    </div>
+                )}
+
+                {!isLoading && loadError !== null && videos.length === 0 && (
+                    <div className="mt-4 rounded-3xl border border-line bg-surface px-6 py-10 text-center shadow-card">
+                        <p className="text-sm text-muted">{loadError}</p>
+                    </div>
+                )}
+
+                {!isLoading && loadError === null && videos.length === 0 && (
+                    <div className="mt-4 flex flex-col items-center rounded-3xl border border-dashed border-line bg-surface px-6 py-10 text-center shadow-card">
+                        <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+                            <Video className="size-7" aria-hidden="true" />
+                        </span>
+                        <h3 className="mt-4 text-lg font-bold tracking-tight">
+                            No moves yet
+                        </h3>
+                        <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted">
+                            Upload a video of a salsa move to start your
+                            practice list.
+                        </p>
+                    </div>
+                )}
+
+                <button
+                    type="button"
+                    onClick={handleUploadClick}
+                    disabled={uploadStatus === 'uploading'}
+                    className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 py-4 text-base font-bold text-white shadow-card transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                    {uploadStatus === 'uploading' ? (
+                        <>
+                            <LoaderCircle
+                                className="size-5 animate-spin"
+                                aria-hidden="true"
+                            />
+                            Uploading {uploadProgress}%
+                        </>
+                    ) : (
+                        <>
+                            <Upload className="size-5" aria-hidden="true" />
+                            {videos.length === 0
+                                ? 'Upload your first move'
+                                : 'Upload another move'}
+                        </>
+                    )}
+                </button>
+
+                {uploadError !== null && (
+                    <p
+                        role="alert"
+                        className="mt-3 text-center text-sm font-medium text-primary"
                     >
-                        <Upload className="size-5" aria-hidden="true" />
-                        Upload your first move
-                    </button>
-                </div>
+                        {uploadError}
+                    </p>
+                )}
+
+                {loadError !== null && videos.length > 0 && (
+                    <p className="mt-3 text-center text-sm text-muted">
+                        {loadError}
+                    </p>
+                )}
             </section>
 
             <section aria-labelledby="how-it-works-heading">
